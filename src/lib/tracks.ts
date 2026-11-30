@@ -12,7 +12,7 @@ export const SOURCES: { id: SourceId; label: string; host: string }[] = [
 /**
  * 两个曲库的条目归一到这里，列表只认这一种结构。
  *
- * 差异点：原曲库只有文件名与修改时间，星穹音乐厅有 id/时长/上传者。
+ * 差异点：原曲库只有文件名与时长，星穹音乐厅还有上传者与音符数。
  * 缺的字段留空，列表按有没有 `sec` / `sub` 决定是否渲染那一段。
  * 两个源现在都由服务端分页 + 搜索，前端只负责按 offset 取下一页。
  */
@@ -42,22 +42,12 @@ export function keySource(key: string): SourceId | null {
   return id === "midisongs" || id === "celestia" ? id : null;
 }
 
-/** RFC3339 → 本地日期（YYYY-MM-DD），解析不出来就不显示 */
-function shortDate(value: string): string | undefined {
-  const time = Date.parse(value);
-  if (Number.isNaN(time)) return undefined;
-  const date = new Date(time);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 export function trackFromFile(file: MidiFileItem): TrackItem {
   return {
     key: fileKey(file.fileName),
     title: file.name || prettyName(file.fileName),
     source: "midisongs",
-    sub: file.lastModified ? shortDate(file.lastModified) : undefined,
+    sec: file.duration || undefined,
     fileName: file.fileName,
   };
 }

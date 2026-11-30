@@ -52,18 +52,19 @@ pub struct ProgressEvent {
 /// 原曲库列表接口允许的最大每页条数（与 Go 端上限一致）。
 const REMOTE_MAX_LIMIT: u32 = 100;
 
-/// 原曲库条目，字段与 Go 端 `MidiFileItem` 一一对应。
+/// 原曲库条目，字段与 `/next-api/midi` 返回的 `files[]` 对齐。
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MidiFileItem {
-    /// 去扩展名的文件名
-    pub slug: String,
+    /// 去扩展名的文件名，界面标题
     pub name: String,
-    /// 带扩展名的文件名，下载用
+    /// 服务端文件路径，如 `/uploads/midisongs/xxx.mid`
+    pub path: String,
+    /// 时长（秒），服务端解析 MIDI 得到
+    pub duration: u32,
+    /// 带扩展名的文件名，下载用；接口不返回，由 `path` 推导
+    #[serde(skip_deserializing)]
     pub file_name: String,
-    pub size: u64,
-    /// RFC3339（UTC）
-    pub last_modified: String,
 }
 
 /// 原曲库分页结果。字段和星穹音乐厅的 `SongPage` 对齐（`total` + `items`），
@@ -80,9 +81,14 @@ pub struct MidiPage {
     pub items: Vec<MidiFileItem>,
 }
 
-/// `GET /next-api/midi` 的响应体。
+/// `GET /next-api/midi` 的响应体：真实数据在 `data` 里。
 #[derive(Deserialize)]
 struct RemotePayload {
+    data: RemoteData,
+}
+
+#[derive(Deserialize)]
+struct RemoteData {
     files: Vec<MidiFileItem>,
     pagination: RemotePagination,
 }
@@ -198,14 +204,26 @@ pub async fn fetch_remote_files(search: &str, page: u32, limit: u32) -> Result<M
         .await
         .map_err(|e| format!("曲库数据解析失败：{e}"))?;
 
+    let RemotePayload { data } = payload;
+    let mut items = data.files;
+    // 接口只给 path，下载和标题都需要文件名，这里统一补上
+    for item in &mut items {
+        item.file_name = file_name_of(&item.path);
+    }
+
     Ok(MidiPage {
-        page: payload.pagination.page,
-        limit: payload.pagination.limit,
-        total: payload.pagination.total,
-        total_pages: payload.pagination.total_pages,
-        has_more: payload.pagination.has_more,
-        items: payload.files,
+        page: data.pagination.page,
+        limit: data.pagination.limit,
+        total: data.pagination.total,
+        total_pages: data.pagination.total_pages,
+        has_more: data.pagination.has_more,
+        items,
     })
+}
+
+/// 取路径末段作为文件名，兼容接口给的 `/uploads/midisongs/xxx.mid`。
+fn file_name_of(path: &str) -> String {
+    path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
 fn remote_url(file_name: &str) -> Result<reqwest::Url, String> {
@@ -784,36 +802,42 @@ mod tests {
         assert!(build_dps_timeline(text).is_err());
     }
 
-    /// `GET /next-api/midi` 的响应按 Go 端字段原样解析（camelCase → snake_case）
+    /// `GET /next-api/midi` 的真实响应结构：数据包在 data 里，条目只有 name/path/duration
     #[test]
     fn remote_payload_parses_server_page() {
         let raw = r#"{
             "success": true,
-            "files": [
-                {"slug": "a", "fileName": "a.mid", "name": "a", "size": 19861,
-                 "lastModified": "2026-11-01T15:01:45Z", "path": "/uploads/midisongs/a.mid"},
-                {"slug": "b", "fileName": "b.MID", "name": "b", "size": 7,
-                 "lastModified": "2026-10-01T00:00:00Z"}
-            ],
-            "pagination": {"page": 2, "limit": 2, "total": 9, "totalPages": 5, "hasMore": true}
+            "data": {
+                "files": [
+                    {"name": "a", "path": "/uploads/midisongs/a.mid", "duration": 135},
+                    {"name": "b", "path": "/uploads/midisongs/b.MID", "duration": 0}
+                ],
+                "pagination": {"page": 2, "limit": 2, "total": 9, "totalPages": 5, "hasMore": true}
+            }
         }"#;
         let payload: RemotePayload = serde_json::from_str(raw).expect("应能解析");
 
-        assert_eq!(payload.files.len(), 2);
-        assert_eq!(payload.files[0].file_name, "a.mid");
-        assert_eq!(payload.files[0].size, 19861);
-        assert_eq!(payload.files[1].slug, "b");
+        assert_eq!(payload.data.files.len(), 2);
+        assert_eq!(payload.data.files[0].name, "a");
+        assert_eq!(payload.data.files[0].duration, 135);
 
-        assert_eq!(payload.pagination.page, 2);
-        assert_eq!(payload.pagination.total, 9);
-        assert_eq!(payload.pagination.total_pages, 5);
-        assert!(payload.pagination.has_more);
+        assert_eq!(payload.data.pagination.page, 2);
+        assert_eq!(payload.data.pagination.total, 9);
+        assert_eq!(payload.data.pagination.total_pages, 5);
+        assert!(payload.data.pagination.has_more);
     }
 
-    /// 缺 pagination（旧接口）直接解析失败，不再静默降级
+    /// 文件名从 path 末段推导，下载地址只认文件名
     #[test]
-    fn remote_payload_requires_pagination() {
-        let raw = r#"{"files": ["a.mid"]}"#;
+    fn remote_file_name_comes_from_path() {
+        assert_eq!(file_name_of("/uploads/midisongs/a.mid"), "a.mid");
+        assert_eq!(file_name_of("a.mid"), "a.mid");
+    }
+
+    /// 没有 data 包装（旧接口）直接解析失败，不再静默降级
+    #[test]
+    fn remote_payload_requires_data_wrapper() {
+        let raw = r#"{"files": [{"name": "a", "path": "/x/a.mid", "duration": 1}]}"#;
         assert!(serde_json::from_str::<RemotePayload>(raw).is_err());
     }
 }

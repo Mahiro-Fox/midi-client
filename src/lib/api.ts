@@ -10,16 +10,16 @@ export type PlaybackState = {
 
 export type Progress = { position: number; duration: number };
 
-/** 原曲库条目（Go 端 /next-api/midi 的 MidiFileItem） */
+/** 原曲库条目，对应 /next-api/midi 返回的 files[] */
 export type MidiFileItem = {
-  /** 去扩展名的文件名 */
-  slug: string;
-  /** 带扩展名的文件名，下载用 */
-  fileName: string;
+  /** 去扩展名的文件名，界面标题 */
   name: string;
-  size: number;
-  /** RFC3339（UTC） */
-  lastModified: string;
+  /** 带扩展名的文件名，下载用（Rust 端由 path 推导） */
+  fileName: string;
+  /** 服务端文件路径 */
+  path: string;
+  /** 时长（秒） */
+  duration: number;
 };
 
 /** 原曲库分页结果，与 SongPage 对齐（total + items） */
