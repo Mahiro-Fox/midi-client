@@ -11,7 +11,7 @@ MIDI 远程控制器。从远程曲库拉取 MIDI 曲谱，实时推送到本地
 
 | 源 | 接口 | 特点 |
 |---|---|---|
-| 原曲库 | `mahirooyama.cn/api/midi?search=&page=&limit=` | 分页（40/页，共 139 首），服务端搜索，按修改时间倒序 |
+| 原曲库 | `mahirofox.com/api/midi?search=&page=&limit=` | 分页（40/页，共 139 首），服务端搜索，按修改时间倒序 |
 | 星穹音乐厅 | `celestia.chiooone.com/concert/api/songs?q=&sort=&offset=&limit=` | 分页（40/页，共 259 首），服务端搜索与排序，带时长 / 上传者 |
 
 两个源的参数语义不同（原曲库传页码，星穹传条目偏移），`loadTrackPage` 统一按「第几页」调用。

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 /// 远程曲库根地址，与原 Python 版本保持一致。
-pub const BASE_URL: &str = "https://mahirooyama.cn";
+pub const BASE_URL: &str = "https://mahirofox.com";
 /// 星穹音乐厅（Celestia）曲库根地址。
 pub const CELESTIA_BASE: &str = "https://celestia.chiooone.com";
 const CLIENT_NAME: &str = "midi-client";

@@ -5,7 +5,7 @@ import { prettyName } from "./format";
 export type SourceId = "midisongs" | "celestia";
 
 export const SOURCES: { id: SourceId; label: string; host: string }[] = [
-  { id: "midisongs", label: "原曲库", host: "mahirooyama.cn" },
+  { id: "midisongs", label: "原曲库", host: "mahirofox.com" },
   { id: "celestia", label: "星穹音乐厅", host: "celestia.chiooone.com" },
 ];
 
