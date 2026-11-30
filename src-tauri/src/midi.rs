@@ -80,7 +80,7 @@ pub struct MidiPage {
     pub items: Vec<MidiFileItem>,
 }
 
-/// `GET /api/midi` 的响应体。
+/// `GET /next-api/midi` 的响应体。
 #[derive(Deserialize)]
 struct RemotePayload {
     files: Vec<MidiFileItem>,
@@ -168,7 +168,7 @@ pub fn list_ports() -> Result<Vec<PortInfo>, String> {
 
 // ---------------------------------------------------------------- 远程曲库
 
-/// 拉取原曲库分页：`GET /api/midi?search=&page=&limit=`。
+/// 拉取原曲库分页：`GET /next-api/midi?search=&page=&limit=`。
 /// `page` 从 1 开始，`limit` 上限 100（与 Go 端一致）。
 pub async fn fetch_remote_files(search: &str, page: u32, limit: u32) -> Result<MidiPage, String> {
     let limit = limit.clamp(1, REMOTE_MAX_LIMIT);
@@ -181,7 +181,7 @@ pub async fn fetch_remote_files(search: &str, page: u32, limit: u32) -> Result<M
         .build()
         .map_err(|e| format!("HTTP 客户端初始化失败：{e}"))?;
     let resp = client
-        .get(format!("{BASE_URL}/api/midi"))
+        .get(format!("{BASE_URL}/next-api/midi"))
         .query(&[
             ("search", search.trim()),
             ("page", page_text.as_str()),
@@ -784,7 +784,7 @@ mod tests {
         assert!(build_dps_timeline(text).is_err());
     }
 
-    /// `GET /api/midi` 的响应按 Go 端字段原样解析（camelCase → snake_case）
+    /// `GET /next-api/midi` 的响应按 Go 端字段原样解析（camelCase → snake_case）
     #[test]
     fn remote_payload_parses_server_page() {
         let raw = r#"{

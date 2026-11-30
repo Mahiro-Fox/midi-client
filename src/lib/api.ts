@@ -10,7 +10,7 @@ export type PlaybackState = {
 
 export type Progress = { position: number; duration: number };
 
-/** 原曲库条目（Go 端 /api/midi 的 MidiFileItem） */
+/** 原曲库条目（Go 端 /next-api/midi 的 MidiFileItem） */
 export type MidiFileItem = {
   /** 去扩展名的文件名 */
   slug: string;
